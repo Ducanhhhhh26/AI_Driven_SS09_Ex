@@ -26,7 +26,29 @@ function books() {
   return ok(...readData('books').map(b => bookLine(b, loans)));
 }
 
-const commands = { books };
+function borrow(bookId, readerId) {
+  if (!bookId || !readerId) return fail('Cách dùng: node src/app.js borrow <mã sách> <mã bạn đọc>');
+  const book = readData('books').find(b => b.code === bookId.toUpperCase());
+  if (!book) return fail('Không có sách ' + bookId);
+  const reader = readerId.toUpperCase();
+  if (!readData('readers').some(r => r.code === reader)) return fail('Không có bạn đọc ' + readerId);
+
+  const loans = readData('loans');
+  const held = loans.filter(l => l.reader === reader && !l.return_date);
+  const date = today();
+  if (held.some(l => l.due_date < date)) return fail(reader + ' có sách quá hạn, cần trả trước khi mượn');
+  if (held.length >= 3) return fail(reader + ' đang mượn 3 cuốn, không mượn thêm được');
+  if (available(book, loans) <= 0) return fail('Sách ' + book.code + ' đã hết bản');
+
+  const next = loans.reduce((max, l) => Math.max(max, Number(l.code.slice(2))), 0) + 1;
+  const code = 'PM' + String(next).padStart(3, '0');
+  const due = addDays(date, 14);
+  loans.push({ code, book: book.code, reader, borrow_date: date, due_date: due, return_date: null });
+  writeData('loans', loans);
+  return ok('Đã tạo phiếu ' + code + ': ' + book.code + ' cho ' + reader + ', hạn trả ' + formatDate(due));
+}
+
+const commands = { books, borrow };
 function run([command, ...args]) {
   if (!Object.hasOwn(commands, command)) return { code: 1, errors: USAGE };
   return commands[command](...args.map(arg => arg.trim()));
