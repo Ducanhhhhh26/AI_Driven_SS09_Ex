@@ -61,7 +61,16 @@ function returnBook(id) {
     (late > 0 ? ' (trễ ' + late + ' ngày)' : ''));
 }
 
-const commands = { books, borrow, return: returnBook };
+function overdue() {
+  const date = today();
+  const late = readData('loans').filter(l => !l.return_date && l.due_date < date);
+  late.sort((a, b) => a.due_date.localeCompare(b.due_date) || a.code.localeCompare(b.code));
+  if (!late.length) return ok('Không có phiếu quá hạn');
+  return ok(...late.map(l => [l.code, l.book, l.reader, 'hạn ' + formatDate(l.due_date),
+    'trễ ' + daysBetween(l.due_date, date) + ' ngày'].join(' | ')));
+}
+
+const commands = { books, borrow, return: returnBook, overdue };
 function run([command, ...args]) {
   if (!Object.hasOwn(commands, command)) return { code: 1, errors: USAGE };
   return commands[command](...args.map(arg => arg.trim()));
