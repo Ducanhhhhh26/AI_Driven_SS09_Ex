@@ -6,6 +6,7 @@ const USAGE = [
   '  node src/app.js borrow <mã sách> <mã bạn đọc>   tạo phiếu mượn, hạn trả sau 14 ngày',
   '  node src/app.js return <mã phiếu>               trả sách',
   '  node src/app.js overdue                         phiếu quá hạn chưa trả',
+  '  node src/app.js search <từ khóa>               tìm tên sách hoặc tác giả',
 ];
 
 const { readData, writeData } = require('./store');
@@ -70,7 +71,21 @@ function overdue() {
     'trễ ' + daysBetween(l.due_date, date) + ' ngày'].join(' | ')));
 }
 
-const commands = { books, borrow, return: returnBook, overdue };
+function normalize(text) {
+  return text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd').trim().replace(/\s+/g, ' ');
+}
+
+function search(...words) {
+  const key = normalize(words.join(' '));
+  if (!key) return fail('Cách dùng: node src/app.js search <từ khóa>');
+  const matches = readData('books').filter(b =>
+    normalize(b.name).includes(key) || normalize(b.author).includes(key));
+  if (!matches.length) return ok('Không tìm thấy sách');
+  const loans = readData('loans');
+  return ok(...matches.map(b => bookLine(b, loans)));
+}
+
+const commands = { books, borrow, return: returnBook, overdue, search };
 function run([command, ...args]) {
   if (!Object.hasOwn(commands, command)) return { code: 1, errors: USAGE };
   return commands[command](...args.map(arg => arg.trim()));
