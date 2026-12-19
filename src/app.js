@@ -48,7 +48,20 @@ function borrow(bookId, readerId) {
   return ok('Đã tạo phiếu ' + code + ': ' + book.code + ' cho ' + reader + ', hạn trả ' + formatDate(due));
 }
 
-const commands = { books, borrow };
+function returnBook(id) {
+  if (!id) return fail('Cách dùng: node src/app.js return <mã phiếu>');
+  const loans = readData('loans');
+  const loan = loans.find(l => l.code === id.toUpperCase());
+  if (!loan) return fail('Không có phiếu ' + id);
+  if (loan.return_date) return fail('Phiếu ' + loan.code + ' đã trả ngày ' + formatDate(loan.return_date));
+  loan.return_date = today();
+  const late = daysBetween(loan.due_date, loan.return_date);
+  writeData('loans', loans);
+  return ok('Đã trả phiếu ' + loan.code + ': ' + loan.book + ' của ' + loan.reader +
+    (late > 0 ? ' (trễ ' + late + ' ngày)' : ''));
+}
+
+const commands = { books, borrow, return: returnBook };
 function run([command, ...args]) {
   if (!Object.hasOwn(commands, command)) return { code: 1, errors: USAGE };
   return commands[command](...args.map(arg => arg.trim()));
